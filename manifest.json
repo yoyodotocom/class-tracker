@@ -1,1 +1,13 @@
-{"name":"متابعة الفصل والافتقاد","short_name":"متابعة الفصل","start_url":"./","scope":"./","display":"standalone","background_color":"#f4f7f5","theme_color":"#2f6f58","lang":"ar","dir":"rtl","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}
+{
+  "name": "كنيسة الشهداء | متابعة الفصل والافتقاد",
+  "short_name": "كنيسة الشهداء",
+  "description": "نظام متابعة الفصل والحضور والافتقاد",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f6f4",
+  "theme_color": "#173f36",
+  "icons": [
+    { "src": "icon.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
