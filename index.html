@@ -14,7 +14,7 @@
 <header class="top"><div class="brand"><div class="logo" style="overflow:hidden;padding:0"><img src="icon.png" alt="" style="width:100%;height:100%;object-fit:cover"></div><div><h1>كنيسة الشهداء</h1><small>متابعة الفصل والافتقاد</small></div></div><div class="top-actions"><button class="btn ghost" id="exportCsv">تصدير CSV</button><button class="btn" id="backup">نسخة احتياطية</button><button class="btn ghost" id="restore">استعادة</button></div></header>
 <main class="wrap" id="app"></main>
 <nav class="tabs" id="tabs"><button data-tab="home"><b>⌂</b>الرئيسية</button><button data-tab="attendance"><b>✓</b>الحضور</button><button data-tab="students"><b>♙</b>المخدومين</button><button data-tab="visits"><b>♡</b>الافتقاد</button><button data-tab="reports"><b>▥</b>التقارير</button><button data-tab="settings"><b>⚙</b>الإعدادات</button></nav>
-<input id="restoreFile" type="file" accept="application/json" hidden>
+<input id="restoreFile" type="file" accept=".json,application/json,text/plain,*/*" hidden>
 <script>
 (()=>{
 'use strict';
@@ -111,7 +111,35 @@ wipeAllLocal();data=empty();recoveryRequired=false;corruptionMessage='';lastSave
 function backup(){const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});download(blob,'refqa-backup-'+iso(new Date())+'.json')}
 function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1200)}
 function exportCsv(){const rows=[['التاريخ','المخدوم','الحالة','ملاحظة الجمعة']];for(const f of allFridays())for(const s of sorted()){const v=entry(f.id,s.id);if(v.status||v.note)rows.push([f.id,s.name,v.status==='present'?'حاضر':v.status==='absent'?'غائب':'غير مسجل',v.note])}const csv='\ufeff'+rows.map(r=>r.map(x=>'"'+String(x??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');download(new Blob([csv],{type:'text/csv;charset=utf-8'}),'attendance-'+iso(new Date())+'.csv')}
-document.getElementById('restoreFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const reader=new FileReader();reader.onload=()=>{try{const d=unpack(JSON.parse(reader.result));if(!d||!Array.isArray(d.students)||!d.attendance||!Array.isArray(d.visitations))throw Error('invalid');d.reminders=d.reminders||[];if(confirm('استبدال البيانات الحالية بالنسخة المختارة؟ سيتم الاحتفاظ بنسخة تلقائية من البيانات الحالية قبل الاستبدال إن كانت سليمة.')){makeAutoBackup('قبل استعادة ملف');data=d;data.students=sorted();recoveryRequired=false;corruptionMessage='';const ok=save();render();if(ok)alert('تمت استعادة النسخة بنجاح.')}}catch{alert('ملف النسخة غير صالح أو غير مكتمل.')}e.target.value=''};reader.readAsText(f)});
+document.getElementById('restoreFile').addEventListener('change',e=>{
+const input=e.target,f=input.files&&input.files[0];
+if(!f){input.value='';return}
+const reset=()=>{input.value=''};
+if(typeof f.size==='number'&&f.size===0){alert('الملف المختار فارغ. تأكد أنك اخترت ملف النسخة الاحتياطية الصحيح.');reset();return}
+const reader=new FileReader();
+reader.onerror=()=>{alert('الموبايل لم يستطع قراءة الملف. جرّب حفظ ملف النسخة في مجلد Downloads على الجهاز، ثم اختياره من هناك. لم يتم تغيير بيانات التطبيق.');reset()};
+reader.onabort=()=>{alert('تم إيقاف قراءة الملف قبل اكتمالها. لم يتم تغيير بيانات التطبيق.');reset()};
+reader.onload=()=>{
+let restored;
+try{
+const parsed=JSON.parse(String(reader.result||''));
+restored=unpack(parsed);
+if(!validData(restored))throw new Error('invalid-structure');
+if(!Array.isArray(restored.reminders))restored.reminders=[];
+}catch(err){console.warn('Restore file validation failed:',err);alert('تم فتح الملف، لكن محتواه ليس نسخة احتياطية صالحة أو أنه غير مكتمل. تأكد أنك اخترت ملف JSON الأصلي. لم يتم تغيير بيانات التطبيق.');reset();return}
+if(!confirm('تمت قراءة النسخة والتحقق من بياناتها. هل تريد استبدال البيانات الحالية بها؟ سيحاول التطبيق حفظ نسخة أمان من البيانات الحالية أولًا.')){reset();return}
+try{
+const safetyOk=makeAutoBackup('قبل استعادة ملف');
+if(!safetyOk){alert('تعذر إنشاء نسخة أمان من البيانات الحالية، لذلك أوقفنا الاستعادة لحمايتها. نزّل نسخة احتياطية يدويًا ثم حاول مرة أخرى.');reset();return}
+const previous=data;data=restored;data.students=sorted();recoveryRequired=false;corruptionMessage='';
+const saved=save();
+if(saved){render();alert('تمت استعادة النسخة بنجاح.');}
+else{data=previous;render();alert('تمت قراءة النسخة، لكن لم ينجح حفظها على هذا الجهاز. لم نعتبر الاستعادة ناجحة. تحقق من مساحة التخزين ونزّل نسخة احتياطية.');}
+}catch(err){console.error('Restore failed:',err);alert('حدث خطأ أثناء الاستعادة. لم يتم تأكيد نجاحها؛ تحقق من بيانات التطبيق قبل إغلاق الصفحة.');try{render()}catch{}}
+reset();
+};
+try{reader.readAsText(f,'UTF-8')}catch(err){console.error('File read could not start:',err);alert('تعذر بدء قراءة الملف على هذا الجهاز. جرّب اختياره من مجلد Downloads.');reset()}
+});
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 // Convert old student lists into Arabic alphabetical order without changing IDs or attendance keys.
 data.students=sorted();if(!recoveryRequired){try{const rw=localStorage.getItem(KEY);if(rw){const o=JSON.parse(rw);if(o&&o.v!==3)makeAutoBackup('قبل تحديث صيغة التخزين')}}catch{}save()}usageCache=usageChars();render();
