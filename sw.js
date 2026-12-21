@@ -1,18 +1,19 @@
 
-const CACHE = "class-tracker-cache-v2";
+const CACHE = "class-tracker-cache-v3";
 
 const FILES = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./icon.svg"
+  "./icon.svg",
+  "./icon.png"
 ];
 
 // Install
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE)
-      .then(cache => cache.addAll(FILES))
+      .then(cache => Promise.allSettled(FILES.map(f => cache.add(f))))
       .then(() => self.skipWaiting())
   );
 });
